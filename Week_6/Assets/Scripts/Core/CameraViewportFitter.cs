@@ -94,7 +94,33 @@ public class CameraViewportFitter : MonoBehaviour
             }
         }
 
-        targetCamera.orthographicSize = Mathf.Clamp(targetSize, minOrthoSize, maxOrthoSize);
+        targetSize = Mathf.Clamp(targetSize, minOrthoSize, maxOrthoSize);
+
+        if (backgroundRenderer != null && backgroundRenderer.sprite != null)
+        {
+            Bounds bgBounds = backgroundRenderer.bounds;
+            float bgHalfHeight = bgBounds.extents.y;
+            float bgHalfWidth = bgBounds.extents.x;
+            float minRequiredForPlayfield = playfieldBounds != null
+                ? (playfieldBounds.Size.x * 0.5f + horizontalMargin * 0.5f) / aspect
+                : minOrthoSize;
+
+            if (bgHalfHeight > 1f && targetSize > bgHalfHeight && minRequiredForPlayfield <= bgHalfHeight)
+            {
+                targetSize = Mathf.Max(minOrthoSize, bgHalfHeight);
+            }
+
+            if (bgHalfWidth > 1f && targetSize * aspect > bgHalfWidth)
+            {
+                float maxOrthoForWidth = bgHalfWidth / aspect;
+                if (maxOrthoForWidth >= minOrthoSize)
+                {
+                    targetSize = Mathf.Min(targetSize, maxOrthoForWidth);
+                }
+            }
+        }
+
+        targetCamera.orthographicSize = targetSize;
 
         if (Application.isPlaying && CameraShakeManager.Instance != null)
         {

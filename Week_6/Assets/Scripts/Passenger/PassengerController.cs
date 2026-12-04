@@ -139,6 +139,93 @@ public class PassengerController : MonoBehaviour
             .OnComplete(() => _movementTween = null);
     }
 
+    public void PlayMagicSwapColor(
+        BusColor targetColor,
+        Vector3 slotWorldPos,
+        float delay,
+        float shrinkDuration,
+        float expandDuration,
+        bool emitEffect,
+        bool playPopSound)
+    {
+        CapturePrefabScale();
+        _movementTween?.Kill();
+        _movementTween = null;
+        _landingTween?.Kill();
+        _landingTween = null;
+        transform.DOKill();
+
+        transform.position = slotWorldPos;
+        transform.localRotation = Quaternion.identity;
+        transform.localScale = _prefabScale;
+        gameObject.SetActive(true);
+
+        float shrinkDur = Mathf.Max(0.03f, shrinkDuration);
+        float expandDur = Mathf.Max(0.04f, expandDuration);
+        Vector3 peakPos = slotWorldPos + Vector3.up * 0.16f;
+
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
+        _movementTween = seq;
+
+        if (delay > 0f)
+        {
+            seq.AppendInterval(delay);
+        }
+
+        seq.Append(transform.DOScale(_prefabScale * 0.16f, shrinkDur).SetEase(Ease.InBack));
+        seq.Join(transform.DOMove(peakPos, shrinkDur).SetEase(Ease.OutQuad));
+        seq.Join(transform.DORotate(new Vector3(0f, 0f, -14f), shrinkDur).SetEase(Ease.InQuad));
+
+        seq.AppendCallback(() =>
+        {
+            SetColor(targetColor);
+            if (emitEffect)
+            {
+                VFXManager.Instance?.PlayExhaustPuff(peakPos, Vector3.up, 2);
+            }
+            if (playPopSound)
+            {
+                AudioManager.Instance?.PlayPop();
+            }
+        });
+
+        seq.Append(transform.DOScale(_prefabScale, expandDur).SetEase(Ease.OutBack));
+        seq.Join(transform.DOMove(slotWorldPos, expandDur).SetEase(Ease.InQuad));
+        seq.Join(transform.DORotate(Vector3.zero, expandDur).SetEase(Ease.OutBack));
+
+        seq.OnComplete(() =>
+        {
+            transform.position = slotWorldPos;
+            transform.localRotation = Quaternion.identity;
+            transform.localScale = _prefabScale;
+            _movementTween = null;
+        });
+    }
+
+    public void PlayWavePulse(Vector3 slotWorldPos, float delay)
+    {
+        CapturePrefabScale();
+        _movementTween?.Kill();
+        _movementTween = null;
+        _landingTween?.Kill();
+        _landingTween = null;
+        transform.DOKill();
+
+        transform.position = slotWorldPos;
+        transform.localRotation = Quaternion.identity;
+        transform.localScale = _prefabScale;
+        gameObject.SetActive(true);
+
+        _movementTween = transform.DOPunchScale(_prefabScale * 0.12f, 0.16f, 1, 0.5f)
+            .SetDelay(Mathf.Max(0f, delay))
+            .SetLink(gameObject)
+            .OnComplete(() =>
+            {
+                transform.localScale = _prefabScale;
+                _movementTween = null;
+            });
+    }
+
     public void ResetPassenger()
     {
         CapturePrefabScale();

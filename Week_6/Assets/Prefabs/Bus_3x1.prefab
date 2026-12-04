@@ -527,7 +527,7 @@ BoxCollider2D:
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 3.07, y: 1.4}
+    oldSize: {x: 2.9733334, y: 1.6577778}
     newSize: {x: 3, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
@@ -577,6 +577,11 @@ MonoBehaviour:
   impactClearance: 0.04
   impactApproachSpeed: 8
   impactReturnDuration: 0.2
+  trafficFollowGap: 0.24
+  trafficBrakeRate: 80
+  trafficAccelRate: 55
+  trafficTurnDegreesPerSec: 720
+  trafficMaxWaitFailsafe: 2.5
 --- !u!1 &8820855626949891775
 GameObject:
   m_ObjectHideFlags: 0

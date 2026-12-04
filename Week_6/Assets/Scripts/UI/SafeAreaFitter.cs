@@ -14,8 +14,10 @@ public class SafeAreaFitter : MonoBehaviour
     [SerializeField] private bool _applyRight = true;
 
     [Header("Editor Simulation")]
+#pragma warning disable CS0414
     [SerializeField] private bool _simulateInEditor = false;
     [SerializeField] private Rect _editorSimulatedSafeArea = new Rect(0f, 102f, 1080f, 1716f);
+#pragma warning restore CS0414
 
     private RectTransform _rectTransform;
     private Rect _lastSafeArea = Rect.zero;

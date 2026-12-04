@@ -27,13 +27,16 @@ public class BusController : MonoBehaviour
 
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 13f;
-    [SerializeField] private float turnDuration = 0.14f;
-    [SerializeField] private float departPulloutDuration = 0.18f;
-    [SerializeField] private float departDuration = 0.65f;
+    [SerializeField, Min(1f)] private float departMoveSpeed = 15f;
     [SerializeField] private float departDelay = 0.22f;
     [SerializeField, Min(0f)] private float parkingApproachOffset = 1.25f;
     [SerializeField, Min(0f)] private float parkingScaleDuration = 0.15f;
     [SerializeField, Min(0f)] private float parkingSettleDuration = 0.06f;
+
+    [Header("Exhaust Smoke VFX")]
+    [SerializeField, Min(0f)] private float exhaustRearOffset = 0.14f;
+    [SerializeField, Min(0.02f)] private float exhaustEmitInterval = 0.055f;
+    [SerializeField, Min(1)] private int exhaustBurstCount = 3;
 
     [Header("Blocked Feedback")]
     [SerializeField, Min(0f)] private float impactClearance = 0.04f;
@@ -46,6 +49,13 @@ public class BusController : MonoBehaviour
     [SerializeField, Min(1f)] private float trafficAccelRate = 55f;
     [SerializeField, Min(90f)] private float trafficTurnDegreesPerSec = 720f;
     [SerializeField, Min(0.5f)] private float trafficMaxWaitFailsafe = 2.5f;
+
+    private enum DriveMode
+    {
+        None,
+        ToStop,
+        Departing
+    }
 
     private static readonly List<BusController> ActiveMovingBuses = new List<BusController>();
     private static int _nextTrafficOrder = 1;
@@ -62,8 +72,8 @@ public class BusController : MonoBehaviour
     private Sequence _movementSequence;
     private BusController _impactBlocker;
     private bool _reservedForImpact;
-    private bool _isDrivingToStop;
-    private bool _isDepartingMoving;
+    private DriveMode _driveMode = DriveMode.None;
+    private float _exhaustTimer;
     private int _trafficLaunchOrder;
     private readonly List<Vector3> _driveWaypoints = new List<Vector3>();
     private int _waypointIndex;
@@ -74,6 +84,9 @@ public class BusController : MonoBehaviour
     private Vector3 _driveParkedScale;
     private Quaternion _driveParkedRotation = Quaternion.identity;
     private readonly List<PassengerController> _seatedPassengers = new List<PassengerController>();
+
+    private bool IsDriving => _driveMode != DriveMode.None;
+    private bool IsDeparting => _driveMode == DriveMode.Departing;
 
     public BusColor Color => busColor;
     public Direction MoveDirection => direction;
@@ -106,8 +119,8 @@ public class BusController : MonoBehaviour
 
     private void OnDisable()
     {
-        _isDrivingToStop = false;
-        _isDepartingMoving = false;
+        _driveMode = DriveMode.None;
+        _exhaustTimer = 0f;
         ActiveMovingBuses.Remove(this);
     }
 
@@ -141,8 +154,8 @@ public class BusController : MonoBehaviour
         IsReadyForPassengers = false;
         _reservedSeatsCount = 0;
         _seatedCount = 0;
-        _isDrivingToStop = false;
-        _isDepartingMoving = false;
+        _driveMode = DriveMode.None;
+        _exhaustTimer = 0f;
         _driveWaypoints.Clear();
         _waypointIndex = 0;
         _currentDriveSpeed = 0f;
@@ -360,6 +373,10 @@ public class BusController : MonoBehaviour
         Vector3 parkedScale = GetParkedScale();
         if (bodyRenderer != null) bodyRenderer.sortingOrder = ignoreBlockers ? 55 : 40;
 
+        Vector2Int launchVec = direction.ToVector2Int();
+        Vector3 launchHeading = new Vector3(launchVec.x, launchVec.y, 0f).normalized;
+        if (launchHeading.sqrMagnitude < 0.0001f) launchHeading = Vector3.right;
+
         if (!ignoreBlockers)
         {
             Sequence startSeq = DOTween.Sequence();
@@ -367,7 +384,9 @@ public class BusController : MonoBehaviour
             startSeq.Append(transform.DOPunchScale(_gridScale * 0.10f, 0.10f, 2, 0.5f));
             startSeq.AppendCallback(() =>
             {
-                VFXManager.Instance?.PlayDust(transform.position, Quaternion.identity);
+                VFXManager.Instance?.PlayDust(
+                    GetRearExhaustPosition(launchHeading),
+                    Quaternion.LookRotation(-launchHeading, Vector3.back));
                 AudioManager.Instance?.PlayHonk();
             });
             startSeq.OnComplete(() =>
@@ -384,7 +403,10 @@ public class BusController : MonoBehaviour
         seq.Append(transform.DOPunchScale(_gridScale * 0.10f, 0.10f, 2, 0.5f));
         seq.AppendCallback(() =>
         {
-            VFXManager.Instance?.PlayDust(transform.position, Quaternion.identity);
+            _exhaustTimer = 0f;
+            VFXManager.Instance?.PlayDust(
+                GetRearExhaustPosition(launchHeading),
+                Quaternion.LookRotation(-launchHeading, Vector3.back));
             AudioManager.Instance?.PlayHonk();
         });
 
@@ -420,6 +442,23 @@ public class BusController : MonoBehaviour
         BusStopManager.Instance?.NotifyBusArrived(this);
     }
 
+    private Vector3 GetRearExhaustPosition(Vector3 heading)
+    {
+        Vector3 dir = heading.sqrMagnitude > 0.0001f ? heading.normalized : Vector3.right;
+        return transform.position - dir * (GetWorldHalfLength() + exhaustRearOffset);
+    }
+
+    private void EmitExhaustIfMoving(Vector3 heading, float dt)
+    {
+        _exhaustTimer -= dt;
+        if (_exhaustTimer <= 0f)
+        {
+            _exhaustTimer = Mathf.Max(0.02f, exhaustEmitInterval);
+            Vector3 rearPos = GetRearExhaustPosition(heading);
+            VFXManager.Instance?.PlayExhaustPuff(rearPos, -heading, exhaustBurstCount);
+        }
+    }
+
     private void BeginTrafficDrive(Vector3 targetPos, Vector3 parkedScale, Quaternion parkedRotation)
     {
         _driveTargetPos = targetPos;
@@ -430,6 +469,7 @@ public class BusController : MonoBehaviour
         _waypointIndex = 0;
         _currentDriveSpeed = moveSpeed * 0.35f;
         _blockedWaitTimer = 0f;
+        _exhaustTimer = 0f;
 
         Vector2Int dirVec = direction.ToVector2Int();
         _currentHeading = new Vector3(dirVec.x, dirVec.y, 0f).normalized;
@@ -438,7 +478,7 @@ public class BusController : MonoBehaviour
         {
             ActiveMovingBuses.Add(this);
         }
-        _isDrivingToStop = true;
+        _driveMode = DriveMode.ToStop;
     }
 
     private void BuildDriveWaypoints(Vector3 currentPos, Vector3 targetPos, List<Vector3> waypoints)
@@ -525,7 +565,7 @@ public class BusController : MonoBehaviour
 
     private void Update()
     {
-        if (!_isDrivingToStop) return;
+        if (!IsDriving) return;
         StepTrafficDrive();
     }
 
@@ -533,7 +573,8 @@ public class BusController : MonoBehaviour
     {
         if (_waypointIndex >= _driveWaypoints.Count)
         {
-            FinishTrafficDrive();
+            if (IsDeparting) FinishDepartDrive();
+            else FinishTrafficDrive();
             return;
         }
 
@@ -554,6 +595,7 @@ public class BusController : MonoBehaviour
         }
 
         float dt = Time.deltaTime;
+        float targetMaxSpeed = IsDeparting ? Mathf.Max(moveSpeed, departMoveSpeed) : moveSpeed;
         bool blocked = IsBlockedByTrafficAhead(_currentHeading);
         if (blocked && _blockedWaitTimer < trafficMaxWaitFailsafe)
         {
@@ -563,7 +605,7 @@ public class BusController : MonoBehaviour
         else
         {
             if (!blocked) _blockedWaitTimer = 0f;
-            _currentDriveSpeed = Mathf.MoveTowards(_currentDriveSpeed, moveSpeed, trafficAccelRate * dt);
+            _currentDriveSpeed = Mathf.MoveTowards(_currentDriveSpeed, targetMaxSpeed, trafficAccelRate * dt);
         }
 
         float remainingStep = _currentDriveSpeed * dt;
@@ -594,24 +636,47 @@ public class BusController : MonoBehaviour
             }
         }
 
-        bool isFinalApproach = _waypointIndex >= _driveWaypoints.Count - 1 &&
-                               Vector3.Distance(transform.position, _driveTargetPos) <= 0.95f;
-        Quaternion desiredRot = isFinalApproach
-            ? _driveParkedRotation
-            : Quaternion.Euler(0f, 0f, Mathf.Atan2(_currentHeading.y, _currentHeading.x) * Mathf.Rad2Deg);
-
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, trafficTurnDegreesPerSec * dt);
-
-        if (isFinalApproach)
+        if (_currentDriveSpeed > 0.35f)
         {
-            float distLeft = Vector3.Distance(transform.position, _driveTargetPos);
-            float t = Mathf.Clamp01(1f - distLeft / 0.95f);
-            transform.localScale = Vector3.Lerp(transform.localScale, _driveParkedScale, Mathf.Max(t, dt * 12f));
+            EmitExhaustIfMoving(_currentHeading, dt);
+        }
+        else
+        {
+            _exhaustTimer = 0f;
+        }
+
+        if (IsDeparting)
+        {
+            Quaternion departRot = Quaternion.Euler(0f, 0f, Mathf.Atan2(_currentHeading.y, _currentHeading.x) * Mathf.Rad2Deg);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, departRot, trafficTurnDegreesPerSec * dt);
+            for (int i = 0; i < _seatedPassengers.Count; i++)
+            {
+                PassengerController p = _seatedPassengers[i];
+                if (p != null) p.transform.rotation = Quaternion.identity;
+            }
+        }
+        else
+        {
+            bool isFinalApproach = _waypointIndex >= _driveWaypoints.Count - 1 &&
+                                   Vector3.Distance(transform.position, _driveTargetPos) <= 0.95f;
+            Quaternion desiredRot = isFinalApproach
+                ? _driveParkedRotation
+                : Quaternion.Euler(0f, 0f, Mathf.Atan2(_currentHeading.y, _currentHeading.x) * Mathf.Rad2Deg);
+
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, trafficTurnDegreesPerSec * dt);
+
+            if (isFinalApproach)
+            {
+                float distLeft = Vector3.Distance(transform.position, _driveTargetPos);
+                float t = Mathf.Clamp01(1f - distLeft / 0.95f);
+                transform.localScale = Vector3.Lerp(transform.localScale, _driveParkedScale, Mathf.Max(t, dt * 12f));
+            }
         }
 
         if (_waypointIndex >= _driveWaypoints.Count)
         {
-            FinishTrafficDrive();
+            if (IsDeparting) FinishDepartDrive();
+            else FinishTrafficDrive();
         }
     }
 
@@ -626,7 +691,7 @@ public class BusController : MonoBehaviour
         for (int i = 0; i < ActiveMovingBuses.Count; i++)
         {
             BusController other = ActiveMovingBuses[i];
-            if (other == null || other == this || !other.gameObject.activeInHierarchy) continue;
+            if (other == null || other == this || !other.gameObject.activeInHierarchy || !other.IsDriving) continue;
 
             Vector3 toOther = other.transform.position - transform.position;
             float forwardDist = Vector3.Dot(toOther, heading);
@@ -648,7 +713,29 @@ public class BusController : MonoBehaviour
             }
             else if (headingDot >= -0.45f)
             {
-                if ((other._isDepartingMoving || other._trafficLaunchOrder < _trafficLaunchOrder) &&
+                bool shouldYield;
+                if (!IsDeparting && other.IsDeparting)
+                {
+                    shouldYield = true;
+                }
+                else if (IsDeparting && other.IsDeparting)
+                {
+                    shouldYield = other._waypointIndex > _waypointIndex ||
+                                  (other._waypointIndex == _waypointIndex && other._trafficLaunchOrder < _trafficLaunchOrder);
+                }
+                else if (IsDeparting && !other.IsDeparting)
+                {
+                    shouldYield = forwardDist > 0.05f &&
+                                  forwardDist < combinedLen + trafficFollowGap * 0.8f &&
+                                  lateralDist < combinedWid + 0.10f &&
+                                  other._currentDriveSpeed > 0.5f;
+                }
+                else
+                {
+                    shouldYield = other._trafficLaunchOrder < _trafficLaunchOrder;
+                }
+
+                if (shouldYield &&
                     forwardDist < combinedLen + trafficFollowGap + 0.22f &&
                     lateralDist < combinedWid + 0.25f)
                 {
@@ -672,7 +759,8 @@ public class BusController : MonoBehaviour
 
     private void FinishTrafficDrive()
     {
-        _isDrivingToStop = false;
+        _driveMode = DriveMode.None;
+        _exhaustTimer = 0f;
         ActiveMovingBuses.Remove(this);
         transform.position = _driveTargetPos;
         ApplyParkedVisuals();
@@ -719,7 +807,20 @@ public class BusController : MonoBehaviour
         float duration = Mathf.Clamp(dist / Mathf.Max(0.01f, moveSpeed * 1.15f), 0.25f, 0.55f);
 
         Vector3[] path = { start, mid, targetPos };
-        seq.Append(transform.DOPath(path, duration, PathType.CatmullRom).SetEase(Ease.InOutCubic));
+        Vector3 prevPos = start;
+        Tween pathTween = transform.DOPath(path, duration, PathType.CatmullRom)
+            .SetEase(Ease.InOutCubic)
+            .OnUpdate(() =>
+            {
+                Vector3 curr = transform.position;
+                Vector3 delta = curr - prevPos;
+                if (delta.sqrMagnitude > 0.000025f)
+                {
+                    EmitExhaustIfMoving(delta.normalized, Time.deltaTime);
+                }
+                prevPos = curr;
+            });
+        seq.Append(pathTween);
         seq.Join(transform.DORotateQuaternion(targetRot, Mathf.Min(duration, 0.22f)));
         seq.SetLink(gameObject);
         return seq;
@@ -791,7 +892,12 @@ public class BusController : MonoBehaviour
         seq.AppendCallback(() =>
         {
             CameraShakeManager.Instance?.ShakeLight();
-            VFXManager.Instance?.PlayDust(transform.position, Quaternion.identity);
+            Vector3 pulloutDir = (apronPoint - transform.position).sqrMagnitude > 0.0001f
+                ? (apronPoint - transform.position).normalized
+                : Vector3.down;
+            VFXManager.Instance?.PlayDust(
+                GetRearExhaustPosition(pulloutDir),
+                Quaternion.LookRotation(-pulloutDir, Vector3.back));
             AudioManager.Instance?.PlayEngine();
             HapticManager.Instance?.TriggerSuccess();
 
@@ -802,57 +908,78 @@ public class BusController : MonoBehaviour
                 bodyRenderer.flipX = false;
                 bodyRenderer.flipY = false;
             }
-
-            _isDepartingMoving = true;
-            _trafficLaunchOrder = _nextTrafficOrder++;
-            _currentHeading = exitLeft ? Vector3.left : Vector3.right;
-            if (!ActiveMovingBuses.Contains(this))
-            {
-                ActiveMovingBuses.Add(this);
-            }
         });
-
-        seq.Append(transform.DOMove(apronPoint, Mathf.Max(0.05f, departPulloutDuration)).SetEase(Ease.InSine));
-        seq.Join(transform.DORotate(new Vector3(0f, 0f, exitLeft ? 180f : 0f), Mathf.Max(0.08f, departPulloutDuration)).SetEase(Ease.OutSine));
-        seq.Join(DOVirtual.Float(0f, 1f, Mathf.Max(0.08f, departPulloutDuration), _ =>
-        {
-            foreach (var p in _seatedPassengers)
-            {
-                if (p != null) p.transform.rotation = Quaternion.identity;
-            }
-        }));
-        seq.Append(transform.DOMove(new Vector3(exitPoint.x, apronY, 0f), Mathf.Max(0.15f, departDuration)).SetEase(Ease.InQuad));
         seq.OnComplete(() =>
         {
             _movementSequence = null;
-            _isDepartingMoving = false;
-            ActiveMovingBuses.Remove(this);
-            if (_assignedSlot != null)
-            {
-                _assignedSlot.ClearSlot();
-                _assignedSlot = null;
-            }
-
-            foreach (var p in _seatedPassengers)
-            {
-                if (p != null)
-                {
-                    GamePoolManager.Instance.ReleasePassenger(p);
-                }
-            }
-            _seatedPassengers.Clear();
-
-            GamePoolManager.Instance.ReleaseBus(this);
-
-            BusStopManager.Instance?.UpdateNearFullWarning();
-            BusStopManager.Instance?.NotifyBusDeparted();
-            LevelLoader.Instance?.RemoveSpawnedBus(this);
-
-            if (PassengerQueueManager.Instance != null)
-            {
-                PassengerQueueManager.Instance.TryBoardNextPassenger();
-            }
+            BeginDepartDrive(apronPoint, new Vector3(exitPoint.x, apronY, 0f));
         });
+        seq.SetLink(gameObject);
+    }
+
+    private void BeginDepartDrive(Vector3 apronPoint, Vector3 exitTarget)
+    {
+        _driveWaypoints.Clear();
+        if ((apronPoint - transform.position).sqrMagnitude > 0.0004f)
+        {
+            _driveWaypoints.Add(apronPoint);
+        }
+        Vector3 last = _driveWaypoints.Count > 0 ? _driveWaypoints[_driveWaypoints.Count - 1] : transform.position;
+        if ((exitTarget - last).sqrMagnitude > 0.0004f)
+        {
+            _driveWaypoints.Add(exitTarget);
+        }
+        if (_driveWaypoints.Count == 0)
+        {
+            _driveWaypoints.Add(exitTarget);
+        }
+
+        _waypointIndex = 0;
+        _currentDriveSpeed = Mathf.Max(moveSpeed, departMoveSpeed) * 0.45f;
+        _blockedWaitTimer = 0f;
+        _exhaustTimer = 0f;
+
+        Vector3 firstDelta = _driveWaypoints[0] - transform.position;
+        _currentHeading = firstDelta.sqrMagnitude > 0.0001f ? firstDelta.normalized : Vector3.down;
+        _trafficLaunchOrder = _nextTrafficOrder++;
+        if (!ActiveMovingBuses.Contains(this))
+        {
+            ActiveMovingBuses.Add(this);
+        }
+        _driveMode = DriveMode.Departing;
+    }
+
+    private void FinishDepartDrive()
+    {
+        _driveMode = DriveMode.None;
+        _exhaustTimer = 0f;
+        ActiveMovingBuses.Remove(this);
+
+        if (_assignedSlot != null)
+        {
+            _assignedSlot.ClearSlot();
+            _assignedSlot = null;
+        }
+
+        foreach (var p in _seatedPassengers)
+        {
+            if (p != null)
+            {
+                GamePoolManager.Instance.ReleasePassenger(p);
+            }
+        }
+        _seatedPassengers.Clear();
+
+        GamePoolManager.Instance.ReleaseBus(this);
+
+        BusStopManager.Instance?.UpdateNearFullWarning();
+        BusStopManager.Instance?.NotifyBusDeparted();
+        LevelLoader.Instance?.RemoveSpawnedBus(this);
+
+        if (PassengerQueueManager.Instance != null)
+        {
+            PassengerQueueManager.Instance.TryBoardNextPassenger();
+        }
     }
 
     private void PlayBlockedFeedback(BusController blocker)
@@ -885,8 +1012,10 @@ public class BusController : MonoBehaviour
         _movementSequence = seq;
         if (distance > 0.001f)
         {
+            _exhaustTimer = 0f;
             seq.Append(transform.DOMove(impactPosition, distance / Mathf.Max(0.01f, impactApproachSpeed))
-                .SetEase(Ease.OutQuad));
+                .SetEase(Ease.OutQuad)
+                .OnUpdate(() => EmitExhaustIfMoving(moveDirection, Time.deltaTime)));
         }
         seq.AppendCallback(() =>
         {
@@ -896,7 +1025,9 @@ public class BusController : MonoBehaviour
         });
         if (distance > 0.001f)
         {
-            seq.Append(transform.DOMove(startPosition, Mathf.Max(0.01f, impactReturnDuration)).SetEase(Ease.OutQuad));
+            seq.Append(transform.DOMove(startPosition, Mathf.Max(0.01f, impactReturnDuration))
+                .SetEase(Ease.OutQuad)
+                .OnUpdate(() => EmitExhaustIfMoving(moveDirection, Time.deltaTime)));
         }
         else
         {
@@ -924,8 +1055,8 @@ public class BusController : MonoBehaviour
         CaptureBaseScale();
         _movementSequence?.Kill();
         _movementSequence = null;
-        _isDrivingToStop = false;
-        _isDepartingMoving = false;
+        _driveMode = DriveMode.None;
+        _exhaustTimer = 0f;
         _driveWaypoints.Clear();
         _waypointIndex = 0;
         _currentDriveSpeed = 0f;

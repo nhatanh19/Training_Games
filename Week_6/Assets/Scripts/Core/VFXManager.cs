@@ -34,6 +34,7 @@ public class VFXManager : MonoBehaviour
     private ObjectPool<ParticleSystem> _dustPool;
     private ObjectPool<ParticleSystem> _hitSparkPool;
     private ObjectPool<ParticleSystem> _confettiPool;
+    private ParticleSystem _exhaustTrailEmitter;
     private readonly Dictionary<ParticleSystem, ObjectPool<ParticleSystem>> _activeEffects =
         new Dictionary<ParticleSystem, ObjectPool<ParticleSystem>>();
 
@@ -59,9 +60,10 @@ public class VFXManager : MonoBehaviour
         if (_initialized) return;
         _initialized = true;
 
-        _dustPool = CreatePool(dustPrefab, 5, 20);
+        _dustPool = CreatePool(dustPrefab, 10, 32);
         _hitSparkPool = CreatePool(hitSparkPrefab, 5, 20);
         _confettiPool = CreatePool(confettiPrefab, 4, 12);
+        EnsureExhaustTrailEmitter();
     }
 
     private ObjectPool<ParticleSystem> CreatePool(ParticleSystem prefab, int defaultCap, int maxSize)
@@ -78,9 +80,52 @@ public class VFXManager : MonoBehaviour
         );
     }
 
+    private void EnsureExhaustTrailEmitter()
+    {
+        if (_exhaustTrailEmitter != null || dustPrefab == null) return;
+
+        _exhaustTrailEmitter = Instantiate(dustPrefab, transform);
+        _exhaustTrailEmitter.name = "ExhaustTrailEmitter";
+        var main = _exhaustTrailEmitter.main;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 256;
+
+        var emission = _exhaustTrailEmitter.emission;
+        emission.enabled = false;
+
+        ParticleSystemRenderer r = _exhaustTrailEmitter.GetComponent<ParticleSystemRenderer>();
+        if (r != null) r.sortingOrder = 38;
+
+        _exhaustTrailEmitter.gameObject.SetActive(true);
+    }
+
     public void PlayDust(Vector3 position, Quaternion rotation)
     {
-        PlayFromPool(_dustPool, new Vector3(position.x, position.y, -1f), rotation, dustBurstCount, 18);
+        PlayFromPool(_dustPool, new Vector3(position.x, position.y, -1f), rotation, dustBurstCount, 38);
+    }
+
+    public void PlayExhaustPuff(Vector3 position, Vector3 backwardDirection, int burstCount = 3)
+    {
+        Initialize();
+        EnsureExhaustTrailEmitter();
+        if (_exhaustTrailEmitter == null) return;
+
+        if (!_exhaustTrailEmitter.gameObject.activeSelf)
+        {
+            _exhaustTrailEmitter.gameObject.SetActive(true);
+        }
+
+        Vector3 dir = backwardDirection.sqrMagnitude > 0.0001f ? backwardDirection.normalized : Vector3.down;
+        _exhaustTrailEmitter.transform.position = new Vector3(position.x, position.y, -1f);
+        _exhaustTrailEmitter.transform.rotation = Quaternion.LookRotation(dir, Vector3.back);
+
+        if (!_exhaustTrailEmitter.isPlaying)
+        {
+            _exhaustTrailEmitter.Play();
+        }
+        _exhaustTrailEmitter.Emit(Mathf.Max(1, burstCount));
     }
 
     public void PlayHitSpark(Vector3 position)
@@ -138,6 +183,11 @@ public class VFXManager : MonoBehaviour
             effect.Value.Release(effect.Key);
         }
         _activeEffects.Clear();
+
+        if (_exhaustTrailEmitter != null)
+        {
+            _exhaustTrailEmitter.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
     }
 
     private IEnumerator ReleaseRoutine(ParticleSystem ps, ObjectPool<ParticleSystem> pool, float delay)
