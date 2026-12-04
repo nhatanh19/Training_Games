@@ -238,3 +238,21 @@ MonoBehaviour:
   - key: shop_coin_cost
     vi: '{0} XU'
     en: '{0} COINS'
+  - key: home_map_btn
+    vi: "B\u1EA2N \u0110\u1ED2"
+    en: MAP
+  - key: map_title
+    vi: "B\u1EA2N \u0110\u1ED2 M\xC0N CH\u01A0I"
+    en: LEVEL MAP
+  - key: map_completed_count
+    vi: "\u0110\xE3 ho\xE0n th\xE0nh: {0} m\xE0n"
+    en: "Completed: {0} levels"
+  - key: map_current_badge
+    vi: "HI\u1EC6N T\u1EA0I"
+    en: CURRENT
+  - key: map_done_badge
+    vi: XONG
+    en: DONE
+  - key: map_locked_hint
+    vi: "Ho\xE0n th\xE0nh m\xE0n tr\u01B0\u1EDBc \u0111\u1EC3 m\u1EDF kh\xF3a!"
+    en: "Complete previous level to unlock!"

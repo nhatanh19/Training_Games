@@ -54,7 +54,10 @@ public class BoosterManager : MonoBehaviour
         if (GameManager.Instance == null || GameManager.Instance.CurrentState != GameState.Playing) return;
         if (UIManager.Instance != null && UIManager.Instance.IsAnyPopupOpen()) return;
 
-        int levelNumber = GameManager.Instance.CurrentLevelIndex + 1;
+        int playingLevel = GameManager.Instance.CurrentLevelIndex + 1;
+        int levelNumber = ProgressManager.Instance != null
+            ? Mathf.Max(ProgressManager.Instance.HighestUnlockedLevelNumber, playingLevel)
+            : playingLevel;
         if (!IsUnlocked(type, levelNumber))
         {
             AudioManager.Instance?.PlayCrash();

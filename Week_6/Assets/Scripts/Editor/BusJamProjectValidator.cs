@@ -241,6 +241,7 @@ public static class BusJamProjectValidator
         failures += VerifyComponentFields<HomeScreenController>();
         failures += VerifyComponentFields<ShopScreenController>(allowNullFields: new[] { "feedbackToastText" });
         failures += VerifyComponentFields<CollectionScreenController>();
+        failures += VerifyComponentFields<LevelMapScreenController>(allowNullFields: new[] { "feedbackToastText" });
         failures += VerifyComponentFields<LoadingScreenController>();
         failures += VerifyComponentFields<HUDController>();
         failures += VerifyComponentFields<BoosterBarController>(allowNullFields: new[] { "feedbackText" });

@@ -103,7 +103,10 @@ public class BoosterBarController : MonoBehaviour
 
     public void Refresh()
     {
-        int currentLevel = GameManager.Instance != null ? GameManager.Instance.CurrentLevelIndex + 1 : 1;
+        int playingLevel = GameManager.Instance != null ? GameManager.Instance.CurrentLevelIndex + 1 : 1;
+        int currentLevel = ProgressManager.Instance != null
+            ? Mathf.Max(ProgressManager.Instance.HighestUnlockedLevelNumber, playingLevel)
+            : playingLevel;
         bool vipActive = BoosterManager.Instance != null && BoosterManager.Instance.IsVipTargeting;
 
         foreach (var slot in slots)

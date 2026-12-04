@@ -79,7 +79,9 @@ public class WinPopupController : MonoBehaviour
     public void Refresh()
     {
         LevelDataSO data = GameManager.Instance != null ? GameManager.Instance.CurrentLevelData : null;
-        _baseReward = data != null ? Mathf.Max(0, data.coinReward) : 25;
+        int rawReward = data != null ? Mathf.Max(0, data.coinReward) : 25;
+        bool isReplay = GameManager.Instance != null && GameManager.Instance.IsReplayingCompletedLevel;
+        _baseReward = isReplay ? Mathf.Max(5, Mathf.RoundToInt(rawReward * 0.5f)) : rawReward;
 
         if (baseRewardText != null) baseRewardText.text = $"+{_baseReward}";
 

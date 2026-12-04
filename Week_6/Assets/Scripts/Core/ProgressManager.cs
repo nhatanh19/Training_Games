@@ -22,6 +22,10 @@ public class ProgressManager : MonoBehaviour
     public int TotalCoins { get; private set; }
     public int CurrentLevelIndex { get; private set; }
     public int HighestCompletedLevel { get; private set; }
+    public int HighestUnlockedLevelNumber => Mathf.Max(CurrentLevelIndex + 1, HighestCompletedLevel + 1);
+
+    public bool IsLevelCompleted(int levelNumber) => levelNumber >= 1 && levelNumber <= HighestCompletedLevel;
+    public bool IsLevelUnlocked(int levelNumber) => levelNumber >= 1 && levelNumber <= HighestUnlockedLevelNumber;
 
     public event Action<int> OnCoinsChanged;
     public event Action<int> OnLevelChanged;
@@ -58,6 +62,20 @@ public class ProgressManager : MonoBehaviour
         TotalCoins = Mathf.Max(0, PlayerPrefs.GetInt(CoinsPrefKey, initialCoins));
         CurrentLevelIndex = Mathf.Max(0, PlayerPrefs.GetInt(LevelPrefKey, 0));
         HighestCompletedLevel = Mathf.Max(0, PlayerPrefs.GetInt(HighestCompletedKey, 0));
+
+        // Migrate existing saves so frontier progress aligns with HighestCompletedLevel.
+        if (CurrentLevelIndex > HighestCompletedLevel)
+        {
+            HighestCompletedLevel = CurrentLevelIndex;
+            PlayerPrefs.SetInt(HighestCompletedKey, HighestCompletedLevel);
+            PlayerPrefs.Save();
+        }
+        else if (CurrentLevelIndex < HighestCompletedLevel)
+        {
+            CurrentLevelIndex = HighestCompletedLevel;
+            PlayerPrefs.SetInt(LevelPrefKey, CurrentLevelIndex);
+            PlayerPrefs.Save();
+        }
 
         if (PlayerPrefs.GetInt(BoosterInitKey, 0) == 0 && boosterCatalog != null)
         {
@@ -107,6 +125,12 @@ public class ProgressManager : MonoBehaviour
         {
             HighestCompletedLevel = completedLevelNumber;
             PlayerPrefs.SetInt(HighestCompletedKey, HighestCompletedLevel);
+            if (CurrentLevelIndex < HighestCompletedLevel)
+            {
+                CurrentLevelIndex = HighestCompletedLevel;
+                PlayerPrefs.SetInt(LevelPrefKey, CurrentLevelIndex);
+                OnLevelChanged?.Invoke(CurrentLevelIndex);
+            }
             PlayerPrefs.Save();
             OnCollectionChanged?.Invoke();
         }

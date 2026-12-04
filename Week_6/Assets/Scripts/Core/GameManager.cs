@@ -31,13 +31,16 @@ public class GameManager : MonoBehaviour
     public GameState CurrentState { get; private set; } = GameState.Loading;
     public LevelDataSO CurrentLevelData => LevelLoader.Instance != null ? LevelLoader.Instance.CurrentLevelData : null;
 
-    public int CurrentLevelIndex => ProgressManager.Instance != null ? ProgressManager.Instance.CurrentLevelIndex : 0;
+    public int PlayingLevelIndex => _playingLevelIndex;
+    public int CurrentLevelIndex => _playingLevelIndex;
+    public bool IsReplayingCompletedLevel { get; private set; }
     public int TotalCoins => ProgressManager.Instance != null ? ProgressManager.Instance.TotalCoins : 0;
 
     public event Action<GameState> OnGameStateChanged;
     public event Action<int> OnLevelStarted;
 
     private Coroutine _statusCheckRoutine;
+    private int _playingLevelIndex;
     private bool _initialized;
 
     private void Awake()
@@ -106,7 +109,8 @@ public class GameManager : MonoBehaviour
 
     public void EnterGameplay()
     {
-        StartLevel(CurrentLevelIndex);
+        int frontierIndex = ProgressManager.Instance != null ? ProgressManager.Instance.HighestCompletedLevel : 0;
+        StartLevel(frontierIndex);
     }
 
     public void StartLevel(int levelIndex)
@@ -115,21 +119,29 @@ public class GameManager : MonoBehaviour
         BoosterManager.Instance?.CancelVipTargeting();
 
         CurrentState = GameState.Loading;
-        ProgressManager.Instance?.SetCurrentLevelIndex(levelIndex);
+        int clampedIndex = Mathf.Max(0, levelIndex);
+        _playingLevelIndex = clampedIndex;
+        IsReplayingCompletedLevel = ProgressManager.Instance != null &&
+                                    ProgressManager.Instance.IsLevelCompleted(clampedIndex + 1);
+
+        if (ProgressManager.Instance != null && clampedIndex >= ProgressManager.Instance.HighestCompletedLevel)
+        {
+            ProgressManager.Instance.SetCurrentLevelIndex(clampedIndex);
+        }
 
         if (LevelLoader.Instance != null)
         {
-            LevelLoader.Instance.LoadLevelByIndex(levelIndex);
+            LevelLoader.Instance.LoadLevelByIndex(clampedIndex);
         }
 
         CurrentState = GameState.Playing;
         OnGameStateChanged?.Invoke(CurrentState);
-        OnLevelStarted?.Invoke(levelIndex + 1);
+        OnLevelStarted?.Invoke(clampedIndex + 1);
     }
 
     public void RestartLevel()
     {
-        StartLevel(CurrentLevelIndex);
+        StartLevel(_playingLevelIndex);
     }
 
     public void ResumeAfterRevive()
@@ -144,7 +156,7 @@ public class GameManager : MonoBehaviour
 
     public void NextLevel()
     {
-        StartLevel(CurrentLevelIndex + 1);
+        StartLevel(_playingLevelIndex + 1);
     }
 
     private void StopStatusCheck()
@@ -175,7 +187,7 @@ public class GameManager : MonoBehaviour
         if (CheckWin())
         {
             BoosterManager.Instance?.CancelVipTargeting();
-            ProgressManager.Instance?.MarkLevelCompleted(CurrentLevelIndex + 1);
+            ProgressManager.Instance?.MarkLevelCompleted(_playingLevelIndex + 1);
             CurrentState = GameState.GameWin;
             OnGameStateChanged?.Invoke(CurrentState);
             VFXManager.Instance?.PlayConfetti();

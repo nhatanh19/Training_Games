@@ -22,6 +22,11 @@ public class HomeScreenController : MonoBehaviour
     [SerializeField] private TextMeshProUGUI nextRewardText;
     [SerializeField] private TextMeshProUGUI milestoneHintText;
 
+    [Header("Level Map Entry (Authored in Prefab)")]
+    [SerializeField] private MainHubController mainHub;
+    [SerializeField] private Button levelMapButton;
+    [SerializeField] private TextMeshProUGUI levelMapButtonText;
+
     private bool _bound;
 
     private void Awake()
@@ -57,6 +62,10 @@ public class HomeScreenController : MonoBehaviour
         {
             playButton.onClick.AddListener(OnPlayClicked);
         }
+        if (levelMapButton != null)
+        {
+            levelMapButton.onClick.AddListener(OnLevelMapClicked);
+        }
     }
 
     public void SetVisible(bool visible)
@@ -70,7 +79,8 @@ public class HomeScreenController : MonoBehaviour
 
     public void Refresh()
     {
-        int levelIdx = ProgressManager.Instance != null ? ProgressManager.Instance.CurrentLevelIndex : 0;
+        int completedCount = ProgressManager.Instance != null ? ProgressManager.Instance.HighestCompletedLevel : 0;
+        int levelIdx = completedCount;
         int displayLevel = levelIdx + 1;
         LevelDataSO levelData = LevelLoader.Instance != null ? LevelLoader.Instance.GetLevelDataByIndex(levelIdx) : null;
         LevelDifficulty difficulty = levelData != null ? levelData.difficulty : LevelDifficulty.Normal;
@@ -115,6 +125,13 @@ public class HomeScreenController : MonoBehaviour
             nextRewardText.text = $"+{levelData.coinReward}";
         }
 
+        if (levelMapButtonText != null)
+        {
+            levelMapButtonText.text = localization != null
+                ? localization.Get("home_map_btn")
+                : "MAP";
+        }
+
         RefreshMilestoneHint(displayLevel);
     }
 
@@ -148,5 +165,11 @@ public class HomeScreenController : MonoBehaviour
     private void OnPlayClicked()
     {
         AppFlowController.Instance?.EnterGameplay();
+    }
+
+    private void OnLevelMapClicked()
+    {
+        AudioManager.Instance?.PlayClick();
+        mainHub?.OpenLevelMap();
     }
 }

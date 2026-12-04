@@ -74,8 +74,20 @@ public class AppFlowController : MonoBehaviour
 
     public void EnterGameplay()
     {
-        int targetIndex = GameManager.Instance != null ? GameManager.Instance.CurrentLevelIndex : 0;
+        int targetIndex = ProgressManager.Instance != null
+            ? ProgressManager.Instance.HighestCompletedLevel
+            : (GameManager.Instance != null ? GameManager.Instance.CurrentLevelIndex : 0);
         TransitionToLevel(targetIndex);
+    }
+
+    public void EnterLevelFromMap(int levelIndex)
+    {
+        int clamped = Mathf.Max(0, levelIndex);
+        if (ProgressManager.Instance != null && !ProgressManager.Instance.IsLevelUnlocked(clamped + 1))
+        {
+            return;
+        }
+        TransitionToLevel(clamped);
     }
 
     public void TransitionToLevel(int targetLevelIndex)

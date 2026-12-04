@@ -19,6 +19,7 @@ public class MainHubController : MonoBehaviour
     [SerializeField] private ShopScreenController shopScreen;
     [SerializeField] private HomeScreenController homeScreen;
     [SerializeField] private CollectionScreenController collectionScreen;
+    [SerializeField] private LevelMapScreenController levelMapScreen;
 
     [Header("Bottom Navigation")]
     [SerializeField] private Button shopTabButton;
@@ -37,6 +38,7 @@ public class MainHubController : MonoBehaviour
     [SerializeField] private Button settingsButton;
 
     private HubTab _activeTab = HubTab.Home;
+    private bool _isLevelMapOpen;
     private int _displayedCoins = -1;
     private Tween _coinTween;
     private Tween _tabSlideTween;
@@ -44,6 +46,7 @@ public class MainHubController : MonoBehaviour
     private Vector3 _coinTextScale = Vector3.one;
     private bool _bound;
 
+    public bool IsLevelMapOpen => _isLevelMapOpen;
     public Transform CoinTargetTransform => coinTargetTransform != null ? coinTargetTransform : transform;
 
     private void Awake()
@@ -133,6 +136,7 @@ public class MainHubController : MonoBehaviour
     public void SelectTab(HubTab tab, bool animateIndicator)
     {
         _activeTab = tab;
+        _isLevelMapOpen = false;
         if (hubBackground != null)
         {
             hubBackground.overrideSprite = tab == HubTab.Home ? null : catalogBackgroundSprite;
@@ -141,9 +145,38 @@ public class MainHubController : MonoBehaviour
         if (shopScreen != null) shopScreen.SetVisible(tab == HubTab.Shop);
         if (homeScreen != null) homeScreen.SetVisible(tab == HubTab.Home);
         if (collectionScreen != null) collectionScreen.SetVisible(tab == HubTab.Collection);
+        if (levelMapScreen != null) levelMapScreen.SetVisible(false);
 
         MoveTabIndicator(tab, animateIndicator);
         AppFlowController.Instance?.OnHubTabChanged(tab);
+    }
+
+    public void OpenLevelMap()
+    {
+        _isLevelMapOpen = true;
+        if (hubBackground != null)
+        {
+            hubBackground.overrideSprite = catalogBackgroundSprite;
+        }
+
+        if (shopScreen != null) shopScreen.SetVisible(false);
+        if (homeScreen != null) homeScreen.SetVisible(false);
+        if (collectionScreen != null) collectionScreen.SetVisible(false);
+        if (levelMapScreen != null)
+        {
+            levelMapScreen.SetVisible(true);
+            levelMapScreen.Refresh();
+        }
+    }
+
+    public void CloseLevelMap(bool returnToHome = true)
+    {
+        _isLevelMapOpen = false;
+        if (levelMapScreen != null) levelMapScreen.SetVisible(false);
+        if (returnToHome)
+        {
+            SelectTab(HubTab.Home, animateIndicator: false);
+        }
     }
 
     private void MoveTabIndicator(HubTab tab, bool animate)

@@ -564,13 +564,14 @@ MonoBehaviour:
   - {fileID: 5595356546562259061}
   - {fileID: 6852465066649726826}
   moveSpeed: 12
-  turnDuration: 0.15
-  departPulloutDuration: 0.18
-  departDuration: 1
+  departMoveSpeed: 15
   departDelay: 0.4
   parkingApproachOffset: 1.4
   parkingScaleDuration: 0.15
   parkingSettleDuration: 0.06
+  exhaustRearOffset: 0.14
+  exhaustEmitInterval: 0.055
+  exhaustBurstCount: 3
   impactClearance: 0.04
   impactApproachSpeed: 8
   impactReturnDuration: 0.2
