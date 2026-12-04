@@ -111,7 +111,10 @@ public class HUDController : MonoBehaviour
 
         RefreshLevelDisplay();
         if (boosterBar != null) boosterBar.Refresh();
-        PlayDifficultyIntroIfNeeded();
+        if (AppFlowController.Instance == null || !AppFlowController.Instance.IsTransitioning)
+        {
+            PlayDifficultyIntroIfNeeded();
+        }
     }
 
     private void OnLanguageChanged(string lang)
@@ -148,7 +151,7 @@ public class HUDController : MonoBehaviour
         }
     }
 
-    private void PlayDifficultyIntroIfNeeded()
+    public void PlayDifficultyIntroIfNeeded()
     {
         if (difficultyIntroBanner == null || _currentDifficulty == LevelDifficulty.Normal)
         {

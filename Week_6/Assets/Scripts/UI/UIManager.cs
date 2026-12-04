@@ -192,7 +192,14 @@ public class UIManager : MonoBehaviour
         {
             if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.GameWin)
             {
-                GameManager.Instance.NextLevel();
+                if (AppFlowController.Instance != null)
+                {
+                    AppFlowController.Instance.TransitionToLevel(GameManager.Instance.CurrentLevelIndex + 1);
+                }
+                else
+                {
+                    GameManager.Instance.NextLevel();
+                }
             }
         });
     }
@@ -201,7 +208,14 @@ public class UIManager : MonoBehaviour
     {
         HidePopupWithAnimation(_losePopup, _loseCard, () =>
         {
-            GameManager.Instance?.RestartLevel();
+            if (AppFlowController.Instance != null && GameManager.Instance != null)
+            {
+                AppFlowController.Instance.TransitionToLevel(GameManager.Instance.CurrentLevelIndex);
+            }
+            else
+            {
+                GameManager.Instance?.RestartLevel();
+            }
         });
     }
 

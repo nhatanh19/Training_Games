@@ -61,7 +61,7 @@ public class VFXManager : MonoBehaviour
 
         _dustPool = CreatePool(dustPrefab, 5, 20);
         _hitSparkPool = CreatePool(hitSparkPrefab, 5, 20);
-        _confettiPool = CreatePool(confettiPrefab, 2, 10);
+        _confettiPool = CreatePool(confettiPrefab, 4, 12);
     }
 
     private ObjectPool<ParticleSystem> CreatePool(ParticleSystem prefab, int defaultCap, int maxSize)
@@ -80,21 +80,34 @@ public class VFXManager : MonoBehaviour
 
     public void PlayDust(Vector3 position, Quaternion rotation)
     {
-        PlayFromPool(_dustPool, new Vector3(position.x, position.y, -1f), rotation, dustBurstCount);
+        PlayFromPool(_dustPool, new Vector3(position.x, position.y, -1f), rotation, dustBurstCount, 18);
     }
 
     public void PlayHitSpark(Vector3 position)
     {
-        PlayFromPool(_hitSparkPool, new Vector3(position.x, position.y, -1f), Quaternion.identity, hitBurstCount);
+        PlayFromPool(_hitSparkPool, new Vector3(position.x, position.y, -1f), Quaternion.identity, hitBurstCount, 100);
     }
 
     public void PlayConfetti(Vector3? position = null)
     {
-        Vector3 defaultPos = confettiAnchor != null ? confettiAnchor.position : new Vector3(0f, 5.5f, -1f);
-        PlayFromPool(_confettiPool, position ?? defaultPos, Quaternion.Euler(90f, 0f, 0f), confettiBurstCount);
+        if (position.HasValue)
+        {
+            Quaternion rot = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            PlayFromPool(_confettiPool, position.Value, rot, confettiBurstCount, 100);
+            return;
+        }
+
+        // Triple party confetti volley: left & right cannons upward + center shower downward
+        Vector3 leftOrigin = new Vector3(-2.7f, -1.2f, -1f);
+        Vector3 rightOrigin = new Vector3(2.7f, -1.2f, -1f);
+        Vector3 topOrigin = confettiAnchor != null ? confettiAnchor.position : new Vector3(0f, 5.5f, -1f);
+
+        PlayFromPool(_confettiPool, leftOrigin, Quaternion.LookRotation(new Vector3(0.45f, 1f, 0f).normalized, Vector3.back), confettiBurstCount, 100);
+        PlayFromPool(_confettiPool, rightOrigin, Quaternion.LookRotation(new Vector3(-0.45f, 1f, 0f).normalized, Vector3.back), confettiBurstCount, 100);
+        PlayFromPool(_confettiPool, topOrigin, Quaternion.LookRotation(Vector3.down, Vector3.back), confettiBurstCount, 100);
     }
 
-    private void PlayFromPool(ObjectPool<ParticleSystem> pool, Vector3 spawnPos, Quaternion rotation, int burstCount)
+    private void PlayFromPool(ObjectPool<ParticleSystem> pool, Vector3 spawnPos, Quaternion rotation, int burstCount, int sortingOrder)
     {
         if (pool == null) return;
         ParticleSystem ps = pool.Get();
@@ -103,7 +116,7 @@ public class VFXManager : MonoBehaviour
         ps.transform.position = spawnPos;
         ps.transform.rotation = rotation;
         ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
-        if (r != null) r.sortingOrder = 100;
+        if (r != null) r.sortingOrder = sortingOrder;
 
         ps.Play();
         if (emitWhenEmissionDisabled && !ps.emission.enabled)
@@ -129,7 +142,7 @@ public class VFXManager : MonoBehaviour
 
     private IEnumerator ReleaseRoutine(ParticleSystem ps, ObjectPool<ParticleSystem> pool, float delay)
     {
-        yield return new WaitForSeconds(delay);
+        yield return new WaitForSecondsRealtime(delay);
         if (ps != null && _activeEffects.Remove(ps))
         {
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

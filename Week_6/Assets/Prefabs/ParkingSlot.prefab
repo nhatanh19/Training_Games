@@ -25,13 +25,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 850509341951138512}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: -0.23174791, w: 0.97277594}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.45, y: 0.36, z: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0.85067, w: 0.5257}
+  m_LocalPosition: {x: 0, y: -0.02, z: 0}
+  m_LocalScale: {x: 0.85, y: 1.05, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7539492025741292088}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 116.57}
 --- !u!212 &7263972996753892903
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -108,13 +108,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1782025283002620590}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.06, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.85067, w: 0.5257}
+  m_LocalPosition: {x: 0, y: -0.02, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7539492025741292088}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 116.57}
 --- !u!1 &4851040852919822491
 GameObject:
   m_ObjectHideFlags: 0
@@ -212,7 +212,7 @@ MonoBehaviour:
   lockedVisualRoot: {fileID: 7160817373561001898}
   clickCollider: {fileID: 8966457475699727351}
   parkedVehicleAnchor: {fileID: 2947533187040681534}
-  parkedVehicleScale: 0.72
+  parkedVehicleScale: 0.56
   idleColor: {r: 1, g: 1, b: 1, a: 0}
   reservedColor: {r: 0.45, g: 0.85, b: 1, a: 0.35}
   nearFullWarningColor: {r: 1, g: 0.65, b: 0.15, a: 0.45}

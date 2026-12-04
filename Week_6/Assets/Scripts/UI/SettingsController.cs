@@ -174,10 +174,17 @@ public class SettingsController : MonoBehaviour
     {
         if (_closing || !_inGameplayContext) return;
         _closing = true;
+        System.Action restartAction = () =>
+        {
+            if (AppFlowController.Instance != null && GameManager.Instance != null)
+                AppFlowController.Instance.TransitionToLevel(GameManager.Instance.CurrentLevelIndex);
+            else
+                GameManager.Instance?.RestartLevel();
+        };
         if (UIManager.Instance != null)
-            UIManager.Instance.CloseSettings(() => GameManager.Instance?.RestartLevel());
+            UIManager.Instance.CloseSettings(restartAction);
         else
-            GameManager.Instance?.RestartLevel();
+            restartAction();
     }
 
     private void OnQuitLevelClicked()

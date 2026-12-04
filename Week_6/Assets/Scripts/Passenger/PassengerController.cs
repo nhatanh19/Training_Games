@@ -88,7 +88,7 @@ public class PassengerController : MonoBehaviour
                 _movementTween = null;
                 transform.SetParent(seatPoint, false);
                 transform.localPosition = Vector3.zero;
-                transform.localRotation = Quaternion.identity;
+                transform.rotation = Quaternion.identity;
 
                 Vector3 parentLossy = seatPoint.lossyScale;
                 Vector3 compensated = new Vector3(

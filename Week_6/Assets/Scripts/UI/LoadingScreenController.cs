@@ -19,6 +19,9 @@ public class LoadingScreenController : MonoBehaviour
     [Header("Timing")]
     [SerializeField, Min(0.2f)] private float loadingDuration = 1.35f;
     [SerializeField, Min(0.05f)] private float fadeOutDuration = 0.28f;
+    [SerializeField, Min(0.05f)] private float transitionFadeInDuration = 0.18f;
+    [SerializeField, Min(0.15f)] private float transitionLoadDuration = 0.55f;
+    [SerializeField, Min(0.05f)] private float transitionFadeOutDuration = 0.24f;
 
     private Sequence _sequence;
 
@@ -47,6 +50,53 @@ public class LoadingScreenController : MonoBehaviour
         {
             _sequence.Append(canvasGroup.DOFade(0f, fadeOutDuration).SetEase(Ease.OutQuad));
         }
+        _sequence.OnComplete(() =>
+        {
+            _sequence = null;
+            gameObject.SetActive(false);
+            onCompleted?.Invoke();
+        });
+    }
+
+    public void PlayLevelTransition(int levelNumber, Action onMidpointLoad, Action onCompleted = null)
+    {
+        _sequence?.Kill();
+        gameObject.SetActive(true);
+        GameInputManager.SetLock(true);
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 0f;
+            canvasGroup.blocksRaycasts = true;
+            canvasGroup.interactable = false;
+        }
+
+        if (statusText != null && localization != null)
+        {
+            statusText.text = localization.Format("home_level_number", Mathf.Max(1, levelNumber));
+        }
+
+        SetProgress(0f);
+
+        _sequence = DOTween.Sequence().SetUpdate(true).SetLink(gameObject);
+        float fadeInDur = Mathf.Max(0.05f, transitionFadeInDuration);
+        if (canvasGroup != null)
+        {
+            _sequence.Append(canvasGroup.DOFade(1f, fadeInDur).SetEase(Ease.OutQuad));
+            _sequence.Join(DOVirtual.Float(0f, 0.35f, fadeInDur, SetProgress).SetEase(Ease.OutQuad));
+        }
+        else
+        {
+            _sequence.Append(DOVirtual.Float(0f, 0.35f, fadeInDur, SetProgress).SetEase(Ease.OutQuad));
+        }
+
+        _sequence.AppendCallback(() => onMidpointLoad?.Invoke());
+        _sequence.Append(DOVirtual.Float(0.35f, 1f, Mathf.Max(0.15f, transitionLoadDuration), SetProgress).SetEase(Ease.InOutCubic));
+        if (canvasGroup != null)
+        {
+            _sequence.Append(canvasGroup.DOFade(0f, Mathf.Max(0.05f, transitionFadeOutDuration)).SetEase(Ease.OutQuad));
+        }
+
         _sequence.OnComplete(() =>
         {
             _sequence = null;

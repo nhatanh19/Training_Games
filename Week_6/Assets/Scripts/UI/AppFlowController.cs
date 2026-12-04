@@ -15,6 +15,7 @@ public class AppFlowController : MonoBehaviour
 
     public AppScreen CurrentScreen { get; private set; } = AppScreen.Loading;
     public bool IsGameplayActive => CurrentScreen == AppScreen.Gameplay;
+    public bool IsTransitioning { get; private set; }
 
     private bool _shopOpenedFromGameplay;
 
@@ -73,19 +74,59 @@ public class AppFlowController : MonoBehaviour
 
     public void EnterGameplay()
     {
-        _shopOpenedFromGameplay = false;
-        CurrentScreen = AppScreen.Gameplay;
+        int targetIndex = GameManager.Instance != null ? GameManager.Instance.CurrentLevelIndex : 0;
+        TransitionToLevel(targetIndex);
+    }
 
-        UIManager.Instance?.HideAllPopups();
-        if (mainHub != null) mainHub.HideHub();
-        if (gameplayWorldRoot != null) gameplayWorldRoot.SetActive(true);
-        if (hudController != null)
+    public void TransitionToLevel(int targetLevelIndex)
+    {
+        if (IsTransitioning) return;
+
+        if (loadingScreen == null)
         {
-            hudController.gameObject.SetActive(true);
-            hudController.RefreshAll();
+            _shopOpenedFromGameplay = false;
+            CurrentScreen = AppScreen.Gameplay;
+            UIManager.Instance?.HideAllPopups();
+            if (mainHub != null) mainHub.HideHub();
+            if (gameplayWorldRoot != null) gameplayWorldRoot.SetActive(true);
+            if (hudController != null)
+            {
+                hudController.gameObject.SetActive(true);
+            }
+            GameManager.Instance?.StartLevel(targetLevelIndex);
+            if (hudController != null) hudController.RefreshAll();
+            return;
         }
 
-        GameManager.Instance?.EnterGameplay();
+        IsTransitioning = true;
+        GameInputManager.SetLock(true);
+        loadingScreen.PlayLevelTransition(
+            targetLevelIndex + 1,
+            onMidpointLoad: () =>
+            {
+                _shopOpenedFromGameplay = false;
+                CurrentScreen = AppScreen.Gameplay;
+
+                UIManager.Instance?.HideAllPopups();
+                if (mainHub != null) mainHub.HideHub();
+                if (gameplayWorldRoot != null) gameplayWorldRoot.SetActive(true);
+                if (hudController != null) hudController.gameObject.SetActive(true);
+
+                GameManager.Instance?.StartLevel(targetLevelIndex);
+                if (hudController != null) hudController.RefreshAll();
+                GameInputManager.SetLock(true);
+            },
+            onCompleted: () =>
+            {
+                IsTransitioning = false;
+                if (GameManager.Instance != null &&
+                    GameManager.Instance.CurrentState == GameState.Playing &&
+                    (UIManager.Instance == null || !UIManager.Instance.IsAnyPopupOpen()))
+                {
+                    GameInputManager.SetLock(false);
+                }
+                hudController?.PlayDifficultyIntroIfNeeded();
+            });
     }
 
     public void OpenShopFromGameplay()
